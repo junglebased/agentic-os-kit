@@ -1,0 +1,33 @@
+{
+ "name": "Ad Soyad",
+ "name_short": "Ad",
+ "lang": "tr",
+ "root": "~/AgenticOS",
+ "vault": "~/.vault",
+ "style": "short",
+ "adhd": false,
+ "claude_plan": "Pro",
+ "areas": [
+  {
+   "name": "Personal",
+   "about": "kişisel işler",
+   "projects": []
+  }
+ ],
+ "profile_notes": {
+  "İş": "",
+  "Hedef (3 ay)": "",
+  "Araçlar": ""
+ },
+ "extra_hold": [],
+ "selected": {
+  "connectors": [],
+  "tools": [],
+  "plugins": [],
+  "routines": []
+ },
+ "weekly_day": "Pazartesi",
+ "stamp": false,
+ "custom_rules": [],
+ "custom_tools": []
+}

@@ -1,0 +1,74 @@
+#!/bin/bash
+# aos-verify — kurulumun gerçekten çalıştığını ölçer. Her satır ✅ / ❌ / ❓ (ÖLÇÜLMEDİ).
+# Bekçi testi kötü bir örnekte kırılmalı, iyi bir örnekte geçmeli; ikisi de görülmeden ✅ yok.
+H="${AOS_HOME:-$HOME}"; A="$H/.agentic-os"; C="$H/.claude"
+fail=0
+ok(){ printf "✅ %s\n" "$1"; }
+no(){ printf "❌ %s\n" "$1"; fail=1; }
+un(){ printf "❓ %s (ÖLÇÜLMEDİ)\n" "$1"; }
+
+P="$A/profile.json"
+[ -f "$P" ] && ok "profil: $P" || { no "profil yok: $P"; exit 1; }
+ROOT=$(python3 -c "import json,os,sys;p=json.load(open(sys.argv[1]));r=p['root'];print(os.path.join(sys.argv[2],r[2:]) if r.startswith('~/') else r)" "$P" "$H")
+VAULT=$(python3 -c "import json,os,sys;p=json.load(open(sys.argv[1]));r=p.get('vault','~/.vault');print(os.path.join(sys.argv[2],r[2:]) if r.startswith('~/') else r)" "$P" "$H")
+
+# klasörler
+[ -d "$ROOT/00 System" ] && ok "kök + 00 System: $ROOT" || no "kök klasör yok: $ROOT"
+python3 - "$P" "$ROOT" <<'EOF' && ok "her Area'da 00 Inbox + 99 Archive" || no "eksik Area klasörü (yukarıda)"
+import json,os,sys
+p=json.load(open(sys.argv[1])); bad=0
+for a in p["areas"]:
+    for s in ("00 Inbox","99 Archive"):
+        d=os.path.join(sys.argv[2],a["name"],s)
+        if not os.path.isdir(d): print("   eksik:",d); bad=1
+sys.exit(bad)
+EOF
+for f in Profile.md "Paid Services.md" Toolkit.md; do [ -s "$ROOT/00 System/$f" ] && ok "00 System/$f" || no "00 System/$f yok"; done
+
+# kasa
+if [ -d "$VAULT" ]; then
+  m=$(stat -f %Lp "$VAULT" 2>/dev/null || stat -c %a "$VAULT")
+  [ "$m" = 700 ] && ok "kasa yalnız sana açık (700): $VAULT" || no "kasa izni $m, 700 olmalı: chmod 700 \"$VAULT\""
+else no "kasa klasörü yok: $VAULT"; fi
+
+# kurallar
+grep -q "agentic-os-kit:begin" "$C/CLAUDE.md" 2>/dev/null && ok "kurallar CLAUDE.md'de" || no "CLAUDE.md'de kit bloğu yok"
+grep -q "{{" "$C/CLAUDE.md" 2>/dev/null && no "CLAUDE.md'de doldurulmamış {{alan}} var" || ok "CLAUDE.md alanları dolu"
+
+# ayarlar + bekçi
+python3 - "$C/settings.json" "$A" <<'EOF' && ok "settings.json: yasaklar + bekçi kayıtlı" || no "settings.json eksik (yukarıda)"
+import json,sys
+try: s=json.load(open(sys.argv[1]))
+except Exception as e: print("   okunamadı:",e); sys.exit(1)
+d=s.get("permissions",{}).get("deny",[]); bad=0
+for r in ("Bash(sudo *)","Bash(rm -rf ~*)"):
+    if r not in d: print("   yasak eksik:",r); bad=1
+if sys.argv[2]+"/hooks/global-guard.sh" not in json.dumps(s.get("hooks",{})): print("   bekçi kayıtlı değil"); bad=1
+sys.exit(bad)
+EOF
+G="$A/hooks/global-guard.sh"
+if command -v jq >/dev/null 2>&1; then
+  bad=$(printf '{"tool_name":"Bash","cwd":"/tmp","tool_input":{"command":"ls ~/.vault"}}' | bash "$G")
+  good=$(printf '{"tool_name":"Bash","cwd":"/tmp","tool_input":{"command":"ls -la"}}' | bash "$G")
+  [[ $bad == *'"deny"'* ]] && [ -z "$good" ] && ok "bekçi: kötü örnek kırıldı, iyi örnek geçti" || no "bekçi testi: kötü=$bad iyi=$good"
+else
+  no "jq yok: bekçi jq olmadan hiçbir şeyi durdurmaz. Kur: brew install jq"
+fi
+
+# araçlar
+for t in aos-state decide map-build pipelines netcheck ghr aos-new-project; do [ -x "$A/bin/$t" ] && ok "araç: $t" || no "araç eksik: $t"; done
+grep -q "agentic-os-kit PATH" "$H/.zshrc" 2>/dev/null && ok "araçlar PATH'te (.zshrc)" || no ".zshrc'ye PATH satırı yazılmamış"
+
+# skill'ler
+for s in aos-pipeline aos-handoff aos-go aos-file aos-weekly; do [ -f "$C/skills/$s/SKILL.md" ] && ok "skill: $s" || no "skill eksik: $s"; done
+
+# karar kuyruğu uçtan uca (geçici kökte, gerçek kuyruğa dokunmaz)
+T=$(mktemp -d); AOS_ROOT="$T" "$A/bin/decide" add "deneme" "evet" >/dev/null && AOS_ROOT="$T" "$A/bin/decide" list | grep -q deneme && ok "karar kuyruğu yazıyor/okuyor" || no "karar kuyruğu çalışmadı"
+rm -rf "$T"
+
+# isteğe bağlı
+command -v claude >/dev/null 2>&1 && ok "claude komutu var" || un "claude komut satırı (Claude Code masaüstü yeterli)"
+command -v gh >/dev/null 2>&1 && ok "gh var" || un "gh (GitHub aracı) kurulu değil, isteğe bağlı"
+
+echo; [ $fail = 0 ] && echo "SONUÇ: kurulum sağlam" || echo "SONUÇ: ❌ satırları düzelt, sonra tekrar koş"
+exit $fail

@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+"""aos-state: kurulumun nerede kaldığını tutar (oturum kesilirse kaldığı yerden devam).
+
+  aos-state show                 # tüm adımlar ve durum
+  aos-state next                 # sıradaki açık adım
+  aos-state done <step> [note]   # adımı bitti işaretle (kanıt notu ile)
+  aos-state skip <step> <neden>  # adımı atla (gerekçe zorunlu)
+  aos-state answer <Qid> <text>  # bir sorunun cevabını kaydet
+  aos-state answers              # kayıtlı cevaplar
+State: $AOS_STATE or ~/.agentic-os/state.json
+"""
+import json, os, sys, datetime
+
+STEPS = ["P0-check", "P1-interview", "P2-folders", "P3-rules", "P4-guards", "P5-tools",
+         "P6-catalog", "P7-skills", "P8-routines", "P9-first-project", "P10-verify"]
+PATH = os.environ.get("AOS_STATE", os.path.expanduser("~/.agentic-os/state.json"))
+
+
+def load():
+    if os.path.exists(PATH):
+        return json.load(open(PATH, encoding="utf-8"))
+    return {"steps": {s: {"status": "open"} for s in STEPS}, "answers": {}}
+
+
+def save(st):
+    os.makedirs(os.path.dirname(PATH), exist_ok=True)
+    tmp = PATH + ".tmp"
+    json.dump(st, open(tmp, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    os.replace(tmp, PATH)
+
+
+def now():
+    return datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+
+
+def main(a):
+    st = load()
+    cmd = a[0] if a else "show"
+    if cmd == "show":
+        for s in STEPS:
+            v = st["steps"].get(s, {"status": "open"})
+            print(f"{s:18} {v['status']:5} {v.get('at','')} {v.get('note','')}")
+    elif cmd == "next":
+        for s in STEPS:
+            if st["steps"].get(s, {}).get("status", "open") == "open":
+                print(s); return 0
+        print("ALL-DONE")
+    elif cmd in ("done", "skip"):
+        if len(a) < 2 or a[1] not in STEPS:
+            print("adım adı yok ya da yanlış. Geçerli: " + ", ".join(STEPS), file=sys.stderr); return 2
+        if cmd == "skip" and len(a) < 3:
+            print("skip için gerekçe zorunlu", file=sys.stderr); return 2
+        st["steps"][a[1]] = {"status": cmd, "at": now(), "note": " ".join(a[2:])}
+        save(st); print(f"{a[1]} -> {cmd}")
+    elif cmd == "answer":
+        if len(a) < 3:
+            print("kullanım: aos-state answer <Qid> <cevap>", file=sys.stderr); return 2
+        st["answers"][a[1]] = {"text": " ".join(a[2:]), "at": now()}
+        save(st); print(f"{a[1]} kaydedildi")
+    elif cmd == "answers":
+        for k, v in sorted(st["answers"].items()):
+            print(f"{k}: {v['text']}")
+    else:
+        print(__doc__); return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

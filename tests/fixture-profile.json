@@ -1,0 +1,18 @@
+{
+ "name": "Test Kullanıcı",
+ "name_short": "Test",
+ "lang": "tr",
+ "root": "~/AgenticOS",
+ "vault": "~/.vault",
+ "style": "short",
+ "adhd": false,
+ "claude_plan": "Pro",
+ "areas": [
+  {"name": "Studio", "about": "iş", "projects": []},
+  {"name": "Personal", "about": "kişisel", "projects": []}
+ ],
+ "profile_notes": {"İş": "deneme"},
+ "extra_hold": ["Şirket adına resmi yazışma onaysız gönderilmez"],
+ "selected": {"connectors": ["Gmail", "Google Calendar"], "tools": ["jq", "ffmpeg"], "plugins": [], "routines": ["Haftalık plan"]},
+ "weekly_day": "Pazartesi"
+}

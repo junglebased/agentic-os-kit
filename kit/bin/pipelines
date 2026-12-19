@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""pipelines: tüm projelerin durum özeti (her pipeline dosyasının 0. bölümünden).
+
+  pipelines        # tablo: proje, sağlık, faz, sıradaki hamle
+Pipeline dosyası adı: '<Area>/YYYYMMDD <Proje> Pipeline.md'
+"""
+import os, re, glob, sys
+
+ROOT = os.environ.get("AOS_ROOT", os.path.expanduser("~/AgenticOS"))
+
+
+def field(txt, key):
+    m = re.search(rf"^- {key}:\s*(.+)$", txt, re.M)
+    return m.group(1).strip() if m else "ÖLÇÜLMEDİ"
+
+
+def main():
+    fs = sorted(glob.glob(os.path.join(ROOT, "*", "* Pipeline.md")))
+    if not fs:
+        print("pipeline dosyası yok (proje açınca 'aos-pipeline' skill'i kurar)"); return 0
+    print("| Proje | Sağlık | Faz | Sıradaki |\n|---|---|---|---|")
+    for f in fs:
+        t = open(f, encoding="utf-8").read()
+        name = re.sub(r"^\d{8} | Pipeline\.md$", "", os.path.basename(f))
+        print(f"| {name} | {field(t, 'Sağlık')} | {field(t, 'Faz')} | {field(t, 'Sıradaki')} |")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

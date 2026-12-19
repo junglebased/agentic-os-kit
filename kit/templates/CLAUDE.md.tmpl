@@ -1,0 +1,35 @@
+<!-- agentic-os-kit:begin v{{KIT_VERSION}} (bu blok kurucu tarafından yazıldı; elle değiştirebilirsin, yeniden kurulum yalnız bu bloğu günceller) -->
+# Agentic OS · {{NAME}}
+Kök klasör: `{{ROOT}}` · Dil: {{LANG}} · Kurulum: {{DATE}}
+
+{{STAMP_BLOCK}}# Güvenlik (en üstte, her şeyden önce)
+- `{{VAULT}}` (gizli dosyalar kasası) izinsiz asla: okuma, listeleme, kopya, yükleme yok; alt görevliler dahil. Gizli bir dosya (şifre, anahtar, .env) görürsen içini açma, adını söyle, kasaya taşımayı öner.
+- SOR, SONRA YAP (HOLD): silme (dosya, klasör, e-posta, sayfa, depo); para hareketi ve her satın alma (kalem + toplam gösterilir, açık "evet" beklenir); şifre/2FA/token girişi; {{NAME_SHORT}} adına mesaj, e-posta, DM, takvim daveti, sosyal medya paylaşımı. Taslak serbest.
+- Kredi/para harcayan her üretim (görsel, video, ücretli API, ücretli tarama) çalıştırılmadan ÖNCE hesap gösterilir: ne, kaç adet, tanesi kaç kredi, toplam, kalan bakiye. "Devam et" gibi genel onay yetmez; onay yalnız gösterilen parti içindir.
+- Para çıkarabilen her otomasyon (bulut dakikası, cron, abonelik) kurulmadan önce maliyet söylenir ve `{{ROOT}}/00 System/Paid Services.md`'ye satır eklenir.
+- Silme yok, arşiv var: biten iş `99 Archive`'a taşınır.
+{{EXTRA_HOLD}}
+
+# Çalışma
+- Önce kanıt: "düzeldi/bitti" demek için önce bozuk hâli, sonra düzelmiş hâli gör (test, ölçüm, ekran çıktısı). Göremediysen "kanıt borçlu" yaz. Okunamayan şey "sorun yok" değil, ÖLÇÜLMEDİ'dir.
+- Dosya aramadan önce `{{ROOT}}/_MAP.md` ve ilgili Area'nın `_MAP.md`'sine bak (grep), sonra diskte doğrula. Haritayı `map-build` üretir.
+- Adlandırma: tarih başta `YYYYMMDD`, sonra kısa ad. Üretilen dosya doğru Area'ya; emin değilsen Area'nın `00 Inbox`'ına. Var olanın üstüne yazma, `-v2` yap.
+- Her projenin tek planı: `{{ROOT}}/<Area>/YYYYMMDD <Proje> Pipeline.md` (skill: `aos-pipeline`). Proje işinde önce o dosyanın 1. bölümü ({{NAME_SHORT}}'in istekleri) okunur; iş bitince 0. bölüm (durum) ve 10. bölüm (takip, kanıtla) güncellenir.
+- Senden karar/onay bekleyen her madde `decide add` ile Karar Kuyruğu'na (`00 System/Decisions.md`) yazılır, önerim ilk seçenek. Kart beklerken iş taslakla sürer, durmaz.
+- Bash'te `cd` yerine mutlak yol. Ağ işinden önce `netcheck`; kararsız ağda `ghr <komut>` (zaman aşımı + yeniden deneme).
+- Büyük dosyayı baştan okuma: önce `grep -n`, sonra gereken aralık. Uzun çıktı dosyaya.
+- Bir oturum = bir iş. Konu değişirse yeni oturum. Bağlam dolmaya yakınsa `aos-handoff` ile devir notu yaz.
+
+# İletişim
+{{STYLE_BLOCK}}
+- Senden bir şey isterken (şifre, link, onay, tıklama) ilk cümlede NE olduğunu, NEREDE bulunduğunu, NE İÇİN lazım olduğunu yaz. Teknik terimi tek başına yazma, düz dille açıkla.
+- Komut verirken neye tıklanır, ne görülür, kaç dakika sürer, bittiğini nasıl anlarsın, bana ne yazarsın ("bitti"/"hata").
+{{CUSTOM_RULES}}
+
+# Alanlar (Area)
+{{AREAS_BLOCK}}
+
+# Haritalar
+- Kişi ve iş bilgisi: `{{ROOT}}/00 System/Profile.md` (yazılı olmayanı uydurma, sor).
+- Araç envanteri: `{{ROOT}}/00 System/Toolkit.md`.
+<!-- agentic-os-kit:end -->

@@ -1,0 +1,13 @@
+#!/bin/bash
+# netcheck — ~10 sn ağ sağlık kontrolü. Araştırma/indirme işinden önce koş; DOWN olanı deneme.
+bad=0
+ok(){ printf "%-16s OK   %s\n" "$1" "$2"; }
+dn(){ printf "%-16s DOWN %s\n" "$1" "$2"; }
+for u in https://api.anthropic.com https://github.com https://www.google.com; do
+  c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' "$u" 2>/dev/null)
+  case "$c" in [1-4]??) ok "${u#https://}" "http=$c";; *) dn "${u#https://}" "http=$c"; bad=1;; esac
+done
+if command -v gh >/dev/null 2>&1; then
+  r=$(perl -e 'alarm 10; exec @ARGV' gh api rate_limit --jq '"core \(.resources.core.remaining)/\(.resources.core.limit)"' 2>&1) && ok gh "$r" || dn gh "$(echo "$r" | head -1) (giriş yapılmamış olabilir)"
+fi
+exit $bad

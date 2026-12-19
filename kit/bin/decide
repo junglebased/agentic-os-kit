@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""decide: senden karar/onay bekleyen her şey tek dosyada (Karar Kuyruğu).
+
+  decide add "<başlık>" "<önerim>" ["<diğer seçenek>" ...]   # yeni kart
+  decide list                                              # açık kartlar
+  decide close <id> "<verilen karar>"                       # kartı kapat
+Dosya: $AOS_ROOT/00 System/Decisions.md  (AOS_ROOT yoksa ~/AgenticOS)
+Ajan kendi başına karar vermez: para, gönderim, silme, yayın, kredi isteyen her adım buraya yazılır.
+"""
+import os, sys, re, datetime
+
+ROOT = os.environ.get("AOS_ROOT", os.path.expanduser("~/AgenticOS"))
+F = os.path.join(ROOT, "00 System", "Decisions.md")
+HEAD = "# Karar Kuyruğu\n\nAjanın senden beklediği kararlar. Önerim her zaman ilk seçenek.\n\n| ID | Açıldı | Konu | Önerim | Diğer | Durum | Karar |\n|---|---|---|---|---|---|---|\n"
+
+
+def rows():
+    if not os.path.exists(F):
+        return []
+    return [l for l in open(F, encoding="utf-8").read().splitlines() if re.match(r"^\| D\d+ ", l)]
+
+
+def write(rs):
+    os.makedirs(os.path.dirname(F), exist_ok=True)
+    open(F, "w", encoding="utf-8").write(HEAD + "\n".join(rs) + ("\n" if rs else ""))
+
+
+def cell(s):
+    return s.replace("|", "/").replace("\n", " ").strip()
+
+
+def main(a):
+    if not a:
+        print(__doc__); return 2
+    rs = rows()
+    if a[0] == "add" and len(a) >= 3:
+        n = max([int(re.match(r"^\| D(\d+)", r).group(1)) for r in rs] + [0]) + 1
+        rs.append(f"| D{n} | {datetime.date.today()} | {cell(a[1])} | {cell(a[2])} | {cell(' · '.join(a[3:])) or '—'} | açık | |")
+        write(rs); print(f"D{n} eklendi -> {F}")
+    elif a[0] == "list":
+        op = [r for r in rs if "| açık |" in r]
+        print("\n".join(op) if op else "açık karar yok")
+    elif a[0] == "close" and len(a) >= 3:
+        hit = False
+        for i, r in enumerate(rs):
+            if r.startswith(f"| {a[1]} |"):
+                c = r.split("|")
+                c[6], c[7] = " kapandı ", f" {cell(a[2])} ({datetime.date.today()}) "
+                rs[i] = "|".join(c); hit = True
+        if not hit:
+            print(f"{a[1]} bulunamadı", file=sys.stderr); return 1
+        write(rs); print(f"{a[1]} kapandı")
+    else:
+        print(__doc__); return 2
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

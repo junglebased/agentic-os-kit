@@ -1,0 +1,35 @@
+#!/bin/bash
+# ghr — retry+timeout wrapper for flaky networks.
+# Usage: ghr [-t SECS] [-n TRIES] gh|git|curl ...
+# Retries only transient errors (reset, TLS, timeout, 5xx, secondary rate limit). 404/403/auth fail fast.
+# git calls get HTTP/1.1 + low-speed abort (a stalled clone dies after ~20 s instead of hanging).
+T=90; N=3
+while getopts "t:n:" o; do case $o in t) T=$OPTARG;; n) N=$OPTARG;; esac; done
+shift $((OPTIND-1))
+[ $# -eq 0 ] && { echo "usage: ghr [-t secs] [-n tries] cmd..." >&2; exit 2; }
+cmd=("$@")
+if [ "$1" = git ]; then
+  shift
+  cmd=(git -c http.version=HTTP/1.1 -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=20 "$@")
+fi
+err=$(mktemp); trap 'rm -f "$err"' EXIT
+PAT='reset by peer|TLS handshake|timed? ?out|timeout|HTTP 5[0-9][0-9]|too many shards|early EOF|unable to access|secondary rate|abuse|could not resolve|Recv failure|RPC failed'
+for i in $(seq 1 "$N"); do
+  { ( perl -e 'alarm shift; exec @ARGV or die "exec: $!"' "$T" "${cmd[@]}" ); rc=$?; } 2>"$err"
+  sed -i '' '/Alarm clock/d' "$err" 2>/dev/null
+  if [ $rc -eq 0 ]; then
+    [ -s "$err" ] && sed 's/^/ /' "$err" >&2
+    exit 0
+  fi
+  if [ $rc -eq 142 ] || grep -qiE "$PAT" "$err"; then
+    [ "$i" -lt "$N" ] || break   # last try: give up now, no pointless sleep
+    echo "[ghr] try $i/$N failed (rc=$rc), retry in $((i*i*3))s" >&2
+    sleep $((i*i*3))
+    continue
+  fi
+  sed 's/^/ /' "$err" >&2
+  exit $rc
+done
+sed 's/^/ /' "$err" >&2
+echo "[ghr] gave up after $N tries" >&2
+exit 1
