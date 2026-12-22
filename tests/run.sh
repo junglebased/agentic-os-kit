@@ -5,6 +5,7 @@ set -u
 K="$(cd "$(dirname "$0")/.." && pwd)"; fail=0
 export SHELL=/bin/zsh   # PATH satırının hedefi testi koşan kişinin kabuğuna bağlı kalmasın; bash yolu test-safety.sh'te
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+export HOME="$T"   # hiçbir adım gerçek HOME'a yazmasın (bekçi günlüğü dahil)
 pass(){ echo "PASS $1"; }
 bad(){ echo "FAIL $1"; fail=1; }
 

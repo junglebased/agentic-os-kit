@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tests for global-guard.sh. Prints FAIL lines; exit 1 on any failure.
 G="${GUARD:-$(cd "$(dirname "$0")/.." && pwd)/kit/hooks/global-guard.sh}"; fail=0
+export GUARD_LOG="${GUARD_LOG:-/dev/null}"   # testler gerçek ~/.claude/logs'a yazmasın
 run() { # name expected(deny|ask|allow) tool json-input-fragment
   local out; out=$(printf '{"tool_name":"%s","cwd":"/tmp","tool_input":%s}' "$3" "$4" | bash "$G")
   local got=allow

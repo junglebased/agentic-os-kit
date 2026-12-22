@@ -10,6 +10,7 @@
 - Düzeltme: `aos-verify` Linux'ta doğru izinli (700) kasayı da kırmızı gösteriyordu.
 - Düzeltme: özel kuralda `\` işareti varsa ikinci kurulum hata veriyordu.
 - Düzeltme: aynı saniyede alınan ikinci yedek ilkinin üstüne yazıyordu.
+- Düzeltme: testler, koşan kişinin gerçek `~/.claude/logs` klasörüne bekçi günlüğü yazıyordu.
 - Testler: `tests/test-safety.sh`; bekçi örnekleri 14'ten 26'ya çıktı.
 
 ## 0.1.0 (2026-12-20)
