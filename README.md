@@ -21,7 +21,7 @@
 
 ## Başlamak için
 
-**Gerekenler:** Mac (Linux da olur), [Claude](https://claude.ai) masaüstü uygulaması (Claude Code sekmesi) ya da Claude Code komut satırı, ücretli bir Claude planı.
+**Gerekenler:** Mac (Linux da olur; Windows için [`windows/README.md`](windows/README.md)), [Claude](https://claude.ai) masaüstü uygulaması (Claude Code sekmesi) ya da Claude Code komut satırı, ücretli bir Claude planı.
 
 1. Bu depoyu indir: yeşil **Code** düğmesi → **Download ZIP**, aç. (Ya da `git clone`.)
 2. Claude masaüstünde **Code** sekmesini aç, klasör olarak indirdiğin `agentic-os-kit` klasörünü seç.

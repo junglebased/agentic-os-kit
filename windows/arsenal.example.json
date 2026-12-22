@@ -1,0 +1,5 @@
+[
+  {"id": "ffmpeg", "use": "Video dönüştürme", "check": "ffmpeg", "commercial": "evet"},
+  {"id": "git", "use": "Sürüm takibi", "check": "git", "commercial": "evet"},
+  {"id": "my-tool", "use": "Buraya ne işe yaradığını yaz", "check": "C:/Tools/my-tool.exe", "commercial": "lisansa bak"}
+]
