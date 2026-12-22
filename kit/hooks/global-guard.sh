@@ -15,7 +15,7 @@ set -f
 ask_plain() { printf '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"ask","permissionDecisionReason":"Global guard: %s"}}\n' "$1"; exit 0; }
 
 # apps started from the Dock do not get Homebrew's folder in PATH
-PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:/home/linuxbrew/.linuxbrew/bin"
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin"
 JQ=${AOS_JQ:-jq}
 INPUT=$(cat)
 command -v "$JQ" >/dev/null 2>&1 || ask_plain "jq is not installed, so nothing can be checked. Install it (macOS: brew install jq, Linux: sudo apt install jq). Until then every step asks."

@@ -84,14 +84,14 @@ run quote-trick deny Bash '{"command":"cat <<EOF\ndon'"'"'t\nEOF\nrm -rf ~"}'
 run comment-trick deny Bash '{"command":"ls # don'"'"'t\nrm -rf ~\necho '"'"'x'"'"'"}'
 
 # kullanıcının seçtiği kasa (kurucu guard-vault.txt yazar); varsayılan yol da korunur
-D=$(mktemp -d "${TMPDIR:-/tmp}/aos-guard.XXXXXX"); mkdir -p "$D/kit/hooks" "$D/home/Gizli Kasa" "$D/home/iş"
-cp "$G" "$D/kit/hooks/global-guard.sh"; printf '%s\n' "$D/home/Gizli Kasa" > "$D/kit/guard-vault.txt"
-OLDG=$G; G="$D/kit/hooks/global-guard.sh"; export HOME="$D/home"
+D=$(mktemp -d "${TMPDIR:-/tmp}/aos-guard.XXXXXX"); mkdir -p "$D/kit/hooks" "$D/ev/Gizli Kasa" "$D/ev/iş"
+cp "$G" "$D/kit/hooks/global-guard.sh"; printf '%s\n' "$D/ev/Gizli Kasa" > "$D/kit/guard-vault.txt"
+OLDG=$G; G="$D/kit/hooks/global-guard.sh"; export HOME="$D/ev"
 run own-read deny Read '{"file_path":"~/Gizli Kasa/a"}'
 run own-bash deny Bash '{"command":"cat \"$HOME/Gizli Kasa/a\""}'
 run own-bash-escaped deny Bash '{"command":"cat ~/Gizli\\ Kasa/a"}'
 run own-bash-cd deny Bash '{"command":"cd ~ && cat \"Gizli Kasa/a\""}'
-run own-bash-abs deny Bash "{\"command\":\"ls '$D/home/Gizli Kasa'\"}"
+run own-bash-abs deny Bash "{\"command\":\"ls '$D/ev/Gizli Kasa'\"}"
 run own-grep deny Grep '{"pattern":"x","path":"~/Gizli Kasa"}'
 run own-grep-parent ask Grep '{"pattern":"x","path":"~"}'
 run own-glob deny Glob '{"pattern":"Gizli Kasa/*","path":"~"}'
@@ -100,7 +100,7 @@ run own-default-still deny Read '{"file_path":"~/.vault/a"}'
 run own-other allow Read '{"file_path":"~/iş/a"}'
 run own-other-bash allow Bash '{"command":"cat ~/iş/a"}'
 run own-neighbour allow Read '{"file_path":"~/Gizli Kasalar/a"}'
-printf '%s\n' "$D//home/./Yeni Kasa/" > "$D/kit/guard-vault.txt"  # elle yazılmış, sade olmayan yol; klasör henüz yok
+printf '%s\n' "$D//ev/./Yeni Kasa/" > "$D/kit/guard-vault.txt"  # elle yazılmış, sade olmayan yol; klasör henüz yok
 run own-untidy-path deny Read '{"file_path":"~/Yeni Kasa/a"}'
 run own-untidy-glob deny Glob '{"pattern":"Yeni Kasa/*","path":"~"}'
 G=$OLDG

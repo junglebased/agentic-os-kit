@@ -416,7 +416,7 @@ def load_profile(path):
 
 def warn_jq():
     """The guard needs jq; it looks in the same places as global-guard.sh."""
-    where = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin", "/home/linuxbrew/.linuxbrew/bin"])
+    where = os.pathsep.join([os.environ.get("PATH", ""), "/opt/homebrew/bin", "/usr/local/bin"])
     if not shutil.which(os.environ.get("AOS_JQ") or "jq", path=where):
         print("UYARI: jq kurulu değil. Güvenlik bekçisi onsuz hiçbir şeyi denetleyemez; bu yüzden jq kurulana kadar Claude HER adımda onay ister.\n"
               "  Önce kur: macOS'ta brew install jq, Linux'ta sudo apt install jq (sudo'lu komutu kendi terminalinde koş).\n")
