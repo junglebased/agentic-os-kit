@@ -45,7 +45,7 @@ sw_vers 2>/dev/null || uname -a; python3 --version; git --version; command -v br
 - macOS değilse: Linux'ta çalışır (`jq` için `sudo apt install jq` gibi bir komutu kullanıcı kendi terminalinde koşar), Windows'ta WSL iste.
 - Kabuk (terminalin dili): kurucu `$SHELL`'e bakar; zsh ise `~/.zshrc`'ye, bash ise `~/.bashrc`'ye yazar. Yanlış seçerse komutun sonuna `--shell zsh` ya da `--shell bash` ekle.
 - `python3` yoksa dur, kullanıcıya kurulum yolunu ver (macOS: `xcode-select --install`).
-- `jq` yoksa: güvenlik bekçisi jq olmadan **hiçbir şeyi durdurmaz**. `brew install jq` (brew yoksa P5'te kurulacak, not düş).
+- `jq` yoksa: güvenlik bekçisi jq olmadan hiçbir şeyi denetleyemez ve **her adımda onay ister**. Mümkünse şimdi kur: `brew install jq`. brew yoksa kullanıcıya söyle: P5'e kadar çok sayıda onay penceresi görecek.
 - `~/.claude/CLAUDE.md` ya da `~/.claude/settings.json` varsa kullanıcıya söyle: "Mevcut ayarların korunacak, yedeği alınacak, kurallar ayrı bir blok olarak eklenecek."
 
 `aos-state done P0-check "<os, python, jq var/yok>"`
@@ -64,7 +64,7 @@ Amaç: sistemi kişiye göre biçimlendirmek. Önce kısa bir cümleyle ne yapac
 - **Q8 Mevcut düzen:** "Şu an dosyaların nerede? (Masaüstü, İndirilenler, Drive, Notion…) Bunlara şimdi dokunmayacağım; sonra birlikte dosyalarız." → `profile_notes.Dosyalar`
 - **Q9 Çalışma tarzı:** "Cevaplarım kısa ve tek adımlı mı olsun, yoksa açıklamalı mı? Dikkat dağınıklığı (ör. DEHB) için ekstra kısa ve adım adım ister misin?" → `style` (`short`/`normal`), `adhd`
 - **Q10 Asla sormadan yapma listesi:** "Bazı işleri ben hiç sormadan yapmam: silme, ödeme, şifre girme, senin adına mesaj gönderme, para harcayan üretim. Bunlara eklemek istediğin bir şey var mı? (ör. 'müşteriye fiyat yazma', 'şirket adına resmi yazışma')" → `extra_hold[]`
-- **Q11 Gizli dosyalar:** "Şifre, anahtar gibi gizli dosyalar için sadece sana açık bir kasa klasörü kuracağım: `~/.vault`. Ben oraya hiç bakmam. Tamam mı?" → `vault`
+- **Q11 Gizli dosyalar:** "Şifre, anahtar gibi gizli dosyalar için sadece sana açık bir kasa klasörü kuracağım: `~/.vault`. Ben oraya hiç bakmam. Başka bir yer de seçebilirsin. Tamam mı?" → `vault` (`~/` ya da `/` ile başlayan tam yol; ev klasörünün kendisi ya da kök klasörü içine alan bir yer olamaz)
 - **Q12 Plan:** "Hangi Claude planını kullanıyorsun (Pro, Max, Team)?" → `claude_plan`
 - **Q13 Ek kurallar (isteğe bağlı):** "Her cevabın sonunda tarih + proje + durum satırı ister misin? Benim için yazmamı istediğin başka bir kural var mı?" → `stamp`, `custom_rules[]`
 
@@ -81,7 +81,7 @@ Dosyayı cevaplarla düzenle (alan adlarını değiştirme). `selected` boş kal
 ```bash
 python3 <depo>/install.py --profile ~/.agentic-os/profile.json --dry-run
 ```
-"DURDU" yazarsa hiçbir dosya değişmemiştir (çoğunlukla `~/.claude/settings.json` bozuktur). Mesajdaki sorunu kullanıcıya düz dille anlat, onay alınca dosyanın yedeğini alıp düzelt, denemeyi tekrar koş. Bozuk dosyayı boşaltıp geçme; içinde kullanıcının ayarları var.
+"DURDU" yazarsa hiçbir dosya değişmemiştir (bozuk `~/.claude/settings.json`, yazma izni, kırık bağ gibi). "HATA: kurulum yarıda kaldı" yazarsa dosyalar yarım değildir; mesajdaki yedek yollarını kullanıcıya göster. Mesajdaki sorunu kullanıcıya düz dille anlat, onay alınca dosyanın yedeğini alıp düzelt, denemeyi tekrar koş. Bozuk dosyayı boşaltıp geçme; içinde kullanıcının ayarları var.
 
 Kullanıcıya özet ver: kaç klasör, hangi dosyalar değişecek (yedekleri alınacak). "Kurayım mı?" Onayla:
 ```bash
@@ -97,7 +97,7 @@ Kurulan: `<kök>/00 System` (Profil, Karar Kuyruğu, Ücretli Hizmetler, Araç k
 ```
 aos-state done P2-folders "aos-verify klasör satırları ✅"
 aos-state done P3-rules   "CLAUDE.md bloğu ✅"
-aos-state done P4-guards  "bekçi kötü örnek kırıldı / iyi örnek geçti ✅"
+aos-state done P4-guards  "bekçi: zararsız geçti, varsayılan kasa ve seçtiğin kasa korunuyor ✅"
 ```
 
 ## P5-tools · Temel araçlar (5-10 dk)

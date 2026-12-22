@@ -60,11 +60,13 @@ touch "$AOS_ROOT/Studio/00 Inbox/new.txt"; "$B/map-build" --check | grep -q "Stu
 "$B/aos-state" skip P2-folders >/dev/null 2>&1 && bad "gerekçesiz skip kabul edildi" || pass "gerekçesiz skip reddedildi"
 
 # 6. bekçi testleri
-GUARD="$T/.agentic-os/hooks/global-guard.sh" bash "$K/tests/test-global-guard.sh" | grep -q "all pass" && pass "bekçi testleri (26 örnek)" || bad "bekçi testleri"
+GUARD="$T/.agentic-os/hooks/global-guard.sh" bash "$K/tests/test-global-guard.sh" | grep -q "all pass" && pass "bekçi testleri" || bad "bekçi testleri"
 
 # 7. güvenlik testleri (geçici klasörleri $T içinde kalır)
 TMPDIR="$T" bash "$K/tests/test-safety.sh" > "$T/safety.log" 2>&1; rc=$?; grep '^FAIL' "$T/safety.log"
 [ $rc = 0 ] && pass "güvenlik testleri ($(grep -c '^PASS' "$T/safety.log") kontrol)" || bad "güvenlik testleri"
+TMPDIR="$T" bash "$K/tests/test-hardening.sh" > "$T/hard.log" 2>&1; rc=$?; grep '^FAIL' "$T/hard.log"
+[ $rc = 0 ] && pass "sertleştirme testleri ($(grep -c '^PASS' "$T/hard.log") kontrol)" || bad "sertleştirme testleri"
 
 echo; [ $fail = 0 ] && echo "TÜM TESTLER GEÇTİ" || echo "BAŞARISIZ TEST VAR"
 exit $fail
