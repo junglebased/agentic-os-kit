@@ -3,7 +3,8 @@
 # Prints nothing and exits 0 to allow. Prints a hookSpecificOutput JSON with deny/ask otherwise.
 # DENY: ~/.vault (any tool); .env* files (not .env.example); recursive rm on / ~ $HOME; force push to main/master;
 #       cat|env|printenv piped into curl|wget.
-# ASK:  git reset --hard, git push to main.
+# ASK:  git reset --hard, git push to main; tools that spend credits or money (image, video, audio generation:
+#       MCP tools by name, curl/wget to paid AI APIs). Add your own paid tools to re_paid_tool / re_paid_host.
 # Needs jq; without jq it exits 0 (project hooks and permissions.deny still apply).
 # Tests: bash tests/test-global-guard.sh
 
@@ -36,7 +37,16 @@ check_path() {
   fi
 }
 
+# paid MCP tools: the tool's own name (after mcp__<server>__) starts with a generating verb. balance, list_*, get_* pass.
+re_paid_tool='^(generate|create|make|render)[_-]?(image|video|audio|music|speech|voice|sound|avatar|3d)|^(text|image|video|speech)[_-]to[_-](image|video|speech|audio|music|3d)|^upscale'
+re_paid_host='^(https?://)?(api\.openai\.com|api\.anthropic\.com|api\.elevenlabs\.io|api\.replicate\.com|api\.stability\.ai|(queue\.)?fal\.run)([:/?]|$)'
+paid_msg="this may spend credits or money. Show what, how many, the cost and the remaining balance first, then confirm."
+
 case "$TOOL" in
+  mcp__*)
+    name=$(printf '%s' "${TOOL##*__}" | tr '[:upper:]' '[:lower:]')
+    [[ $name =~ $re_paid_tool ]] && emit ask "Global guard: $paid_msg"
+    exit 0 ;;
   Read|Edit|Write|NotebookEdit|Glob) check_path "$FPATH"; exit 0 ;;
   Grep)
     check_path "$FPATH"
@@ -109,6 +119,8 @@ while IFS= read -r seg; do
           danger_rm_target "$t" && deny "recursive rm on / or ~ or HOME is blocked. Delete a specific subfolder instead."
         done
       fi ;;
+    curl|wget)
+      for ((j=i+1;j<n;j++)); do [[ ${W[$j]} =~ $re_paid_host ]] && want_ask "$paid_msg"; done ;;
     git)
       j=$((i+1)); gdir=""
       while [ $j -lt $n ]; do

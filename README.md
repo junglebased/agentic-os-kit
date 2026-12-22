@@ -12,12 +12,12 @@
 |---|---|
 | **Klasör düzeni** (PARA) | Her alan için `00 Inbox` → proje klasörleri → `99 Archive`. Claude dosyayı nereye koyacağını bilir; silmez, arşivler. |
 | **Kurallar** (`~/.claude/CLAUDE.md`) | Senin adın, alanların, çalışma tarzın. "Sormadan asla" listesi: silme, ödeme, şifre, senin adına mesaj, para harcayan üretim. |
-| **Güvenlik bekçisi** | Gizli dosya kasasını (`~/.vault`), ortam dosyalarını, tehlikeli silme ve zorla push'u kod seviyesinde durdurur. 14 testle gelir. |
+| **Güvenlik bekçisi** | Gizli dosya kasasını (`~/.vault`), ortam dosyalarını, tehlikeli silme ve zorla push'u kod seviyesinde durdurur; kredi harcayan araçta onay ister. 26 örnekle sınanır. |
 | **Karar Kuyruğu** | Claude'un senden beklediği her karar tek dosyada, önerisi ilk sırada. İş beklerken durmaz. |
 | **Proje planı** | Her projenin tek dosyası: senin isteklerin, durum, kanıtlı takip tablosu. |
 | **5 skill** | `aos-pipeline` (proje), `aos-file` (dosyalama), `aos-go` (son tıklamaya kadar), `aos-handoff` (devir notu), `aos-weekly` (haftalık tur). |
 | **Araç kutusu** | Bağlayıcı (Gmail, Takvim, Notion…), ücretsiz araç ve rutin kataloğu; alanına uyanlar önerilir, sen seçersin. |
-| **Komutlar** | `decide`, `pipelines`, `map-build`, `aos-state`, `aos-verify`, `netcheck`, `ghr`. |
+| **Komutlar** | `decide`, `pipelines`, `map-build`, `aos-state`, `aos-verify`, `aos-uninstall`, `netcheck`, `ghr`. |
 
 ## Başlamak için
 
@@ -35,11 +35,24 @@ Claude 11 fazı sırayla yürütür (ortam kontrolü → tanışma → klasörle
 
 ## Güvenli mi?
 
-- **Hiçbir şey silinmez.** Değişen her dosyanın yanına `.bak-<tarih>` yedeği alınır. Var olan `CLAUDE.md` ve `settings.json`'un korunur; kit yalnız kendi bloğunu ekler.
-- **Önce deneme:** kurucu önce `--dry-run` ile ne yapacağını gösterir, sen onaylarsın.
-- **Cevapların sende kalır:** profilin yalnız `~/.agentic-os/profile.json`'a yazılır, bu depoya girmez.
-- **Şifre, ödeme, gönderim her zaman senin tıklaman.** Kit bunları yapmaz, Claude'a da yaptırmaz.
-- Doğrulama: `aos-verify` her parçayı ölçer (✅ / ❌ / ❓ ÖLÇÜLMEDİ). Bekçi testi kötü bir örnekte kırılır, iyi örnekte geçer; ikisi görülmeden ✅ yok.
+Kısa cevap: Claude senin adına ödeme yapmaz, mesaj göndermez, dosya silmez; bunları hep sana sorar. Hoşuna gitmezse kurulumu tek komutla geri alırsın.
+
+**Kurarken**
+- **Önce gösterir, sonra yapar.** Claude neyin değişeceğini listeler. Sen "evet" demeden hiçbir şey yazılmaz.
+- **Hiçbir şey silinmez.** Bir dosyan değişecekse önce yanına bir kopyası konur (adının sonunda `.bak` ve tarih yazar).
+- **Bir sorun görürse durur.** Claude ayar dosyan bozuksa kurulum hiçbir şeye dokunmadan durur ve ne yapacağını söyler.
+- **Cevapların bilgisayarında kalır.** Kurulumda verdiğin cevaplar bu siteye ya da bize gönderilmez. Claude'a yazdıkların, her zamanki gibi Claude hesabında işlenir.
+
+**Kullanırken**
+- **Şifrelerin için ayrı bir klasör var** (adı `.vault`, "kasa"). Bilgisayarda yalnız senin hesabın açabilir; Claude'un oraya bakması engellenir.
+- **Para harcayan işte önce sorar.** Örneğin ücretli görsel ya da video üretiminde önce onay penceresi çıkar.
+- **Dosyaların içindeki emirlere uymaz.** İndirdiğin bir belgede "şunu sil, bunu gönder" yazsa bile Claude'a verilen kural, bunu uygulamayıp sana söylemektir.
+
+**Bilmen gereken sınır:** Bu korumalar kazaları büyük ölçüde azaltır ama kusursuz değildir. Onay penceresi çıktığında okumadan "izin ver"e basma. Çok önemli şifreleri bir şifre yöneticisinde tut.
+
+**Çalıştığını nasıl anlarsın?** Claude'a "kurulumu doğrula" yaz. Her parçanın yanında ✅ (çalışıyor), ❌ (düzeltilmeli) ya da ❓ (ölçülemedi) görürsün.
+
+**Vazgeçersen:** Claude'a "kiti kaldır, önce ne olacağını göster" yaz. Ayar dosyalarından yalnız kitin ekledikleri çıkar, senin yazdıkların kalır. Kendi klasörlerin ve kasan yerinde durur. Komutla yapmak istersen: `aos-uninstall --dry-run` (gösterir), `aos-uninstall` (uygular).
 
 ## Kendine göre değiştirmek
 
@@ -54,7 +67,8 @@ python3 install.py --profile ~/.agentic-os/profile.json
 ## Geliştirenler için
 
 ```bash
-bash tests/run.sh          # geçici bir HOME'a kurar, doğrular, bozar, onarır (24 test)
+bash tests/run.sh          # geçici bir HOME'a kurar, doğrular, bozar, onarır, kaldırır
+bash tests/test-safety.sh  # yalnız güvenlik: bozuk ayar, kasa izni, zsh/bash, kaldırma
 bash tests/scrub.sh        # depoda kişisel veri / yerel yol / e-posta / gizli anahtar taraması
 ```
 

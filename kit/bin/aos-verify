@@ -27,7 +27,7 @@ for f in Profile.md "Paid Services.md" Toolkit.md; do [ -s "$ROOT/00 System/$f" 
 
 # kasa
 if [ -d "$VAULT" ]; then
-  m=$(stat -f %Lp "$VAULT" 2>/dev/null || stat -c %a "$VAULT")
+  m=$(stat -c %a "$VAULT" 2>/dev/null || stat -f %Lp "$VAULT")  # önce Linux, sonra macOS biçimi
   [ "$m" = 700 ] && ok "kasa yalnız sana açık (700): $VAULT" || no "kasa izni $m, 700 olmalı: chmod 700 \"$VAULT\""
 else no "kasa klasörü yok: $VAULT"; fi
 
@@ -56,8 +56,9 @@ else
 fi
 
 # araçlar
-for t in aos-state decide map-build pipelines netcheck ghr aos-new-project; do [ -x "$A/bin/$t" ] && ok "araç: $t" || no "araç eksik: $t"; done
-grep -q "agentic-os-kit PATH" "$H/.zshrc" 2>/dev/null && ok "araçlar PATH'te (.zshrc)" || no ".zshrc'ye PATH satırı yazılmamış"
+for t in aos-state decide map-build pipelines netcheck ghr aos-new-project aos-uninstall; do [ -x "$A/bin/$t" ] && ok "araç: $t" || no "araç eksik: $t"; done
+rcs=""; for f in .zshrc .bashrc; do grep -q "agentic-os-kit PATH" "$H/$f" 2>/dev/null && rcs="$rcs $f"; done
+[ -n "$rcs" ] && ok "araçlar PATH'te ($(echo $rcs))" || no ".zshrc ya da .bashrc'ye PATH satırı yazılmamış"
 
 # skill'ler
 for s in aos-pipeline aos-handoff aos-go aos-file aos-weekly; do [ -f "$C/skills/$s/SKILL.md" ] && ok "skill: $s" || no "skill eksik: $s"; done
