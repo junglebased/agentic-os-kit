@@ -3,6 +3,7 @@
 > Bu dosya Claude'a yazılmıştır. Kullanıcı bu depoyu sana verdi ve "kur" dedi. Aşağıdaki fazları **sırayla** yürüt.
 > Her fazın sonunda `aos-state done <faz> "<kanıt>"` yaz; oturum kesilirse `aos-state next` kaldığın yeri söyler.
 > (İlk iki fazda araçlar henüz PATH'te değil: `python3 <depo>/kit/bin/aos-state ...` diye çağır.)
+> Kullanıcı doğrudan Windows'taysa (WSL değil) kurucuyu koşma: önce `windows/README.md`'yi oku, iki yolu anlat, seçimi ona bırak.
 
 ## Kurallar (kurulum boyunca)
 1. **Soru sırası:** `SOR` bloklarındaki soruları **tek tek** sor (aynı mesajda en çok 2). Her soruda önce önerini ver, kullanıcı "tamam" diyebilsin. Cevabı hemen kaydet: `aos-state answer <Qid> "<cevap>"`.
