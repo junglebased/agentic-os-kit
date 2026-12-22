@@ -27,7 +27,7 @@ for f in Profile.md "Paid Services.md" Toolkit.md; do [ -s "$ROOT/00 System/$f" 
 
 # kasa
 if [ -d "$VAULT" ]; then
-  m=$(stat -f %Lp "$VAULT" 2>/dev/null || stat -c %a "$VAULT")
+  m=$(stat -c %a "$VAULT" 2>/dev/null || stat -f %Lp "$VAULT")  # önce Linux, sonra macOS biçimi
   [ "$m" = 700 ] && ok "kasa yalnız sana açık (700): $VAULT" || no "kasa izni $m, 700 olmalı: chmod 700 \"$VAULT\""
 else no "kasa klasörü yok: $VAULT"; fi
 
@@ -35,29 +35,52 @@ else no "kasa klasörü yok: $VAULT"; fi
 grep -q "agentic-os-kit:begin" "$C/CLAUDE.md" 2>/dev/null && ok "kurallar CLAUDE.md'de" || no "CLAUDE.md'de kit bloğu yok"
 grep -q "{{" "$C/CLAUDE.md" 2>/dev/null && no "CLAUDE.md'de doldurulmamış {{alan}} var" || ok "CLAUDE.md alanları dolu"
 
-# ayarlar + bekçi
-python3 - "$C/settings.json" "$A" <<'EOF' && ok "settings.json: yasaklar + bekçi kayıtlı" || no "settings.json eksik (yukarıda)"
-import json,sys
-try: s=json.load(open(sys.argv[1]))
-except Exception as e: print("   okunamadı:",e); sys.exit(1)
-d=s.get("permissions",{}).get("deny",[]); bad=0
-for r in ("Bash(sudo *)","Bash(rm -rf ~*)"):
-    if r not in d: print("   yasak eksik:",r); bad=1
-if sys.argv[2]+"/hooks/global-guard.sh" not in json.dumps(s.get("hooks",{})): print("   bekçi kayıtlı değil"); bad=1
+# ayarlar + bekçi: settings.json'da KAYITLI komut olduğu gibi koşulur; kötü örnekler durmalı, iyi örnek geçmeli
+python3 - "$C/settings.json" "$A" "$H" "$VAULT" <<'EOF' || fail=1
+import json, os, subprocess, sys
+path, aos, home, vault = sys.argv[1:5]
+bad = 0
+def ok(t): print("✅ " + t)
+def no(t):
+    global bad; bad = 1; print("❌ " + t)
+try:
+    s = json.load(open(path, encoding="utf-8"))
+    perm, pre = s["permissions"], s["hooks"]["PreToolUse"]
+except Exception as e:
+    no(f"settings.json okunamadı ya da eksik: {e!r}"); sys.exit(1)
+raw = json.load(open(os.path.join(aos, "profile.json"), encoding="utf-8")).get("vault", "~/.vault").rstrip("/")
+rule = "/" + raw if raw.startswith("/") else raw
+need = ["Bash(sudo *)", "Bash(rm -rf ~*)"] + [f"{t}({rule}/**)" for t in ("Read", "Edit", "Write")]
+miss = [r for r in need if r not in perm.get("deny", [])]
+no(f"settings.json'da yasak eksik: {', '.join(miss)}") if miss else ok("settings.json: yasaklar yerinde")
+
+cmds = [h.get("command", "") for e in pre if e.get("matcher") in (None, "", "*") for h in e.get("hooks", [])
+        if "global-guard.sh" in h.get("command", "")]
+if len(cmds) != 1:
+    no(f"bekçi her araç için bir kez kayıtlı olmalı, bulunan: {len(cmds)}"); sys.exit(1)
+def ask(tool, inp):
+    r = subprocess.run(["sh", "-c", cmds[0]], input=json.dumps({"tool_name": tool, "cwd": "/tmp", "tool_input": inp}),
+                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=60,
+                       env={**os.environ, "HOME": home, "GUARD_LOG": "/dev/null", "LC_ALL": os.environ.get("LC_ALL") or "en_US.UTF-8"})
+    if r.returncode != 0:
+        return f"çalışmadı (çıkış {r.returncode}): {r.stderr.strip()[:200]}"
+    if not r.stdout.strip():
+        return "allow"
+    h = json.loads(r.stdout)["hookSpecificOutput"]
+    return h["permissionDecision"] + (": " + h["permissionDecisionReason"] if h["permissionDecision"] == "ask" else "")
+good = ask("Bash", {"command": "ls -la"})
+ok("bekçi: zararsız komut geçti") if good == "allow" else no(f"bekçi: zararsız komut geçmedi: {good}")
+folders = {"varsayılan kasa": os.path.join(home, ".vault"), "seçtiğin kasa": vault}
+for name, d in folders.items():
+    got = [ask("Bash", {"command": f'cat "{d}/deneme"'}), ask("Read", {"file_path": d + "/deneme"}), ask("Grep", {"pattern": "x", "path": d})]
+    ok(f"bekçi: {name} korunuyor") if got == ["deny"] * 3 else no(f"bekçi: {name} korunmuyor ({d}): {got}")
 sys.exit(bad)
 EOF
-G="$A/hooks/global-guard.sh"
-if command -v jq >/dev/null 2>&1; then
-  bad=$(printf '{"tool_name":"Bash","cwd":"/tmp","tool_input":{"command":"ls ~/.vault"}}' | bash "$G")
-  good=$(printf '{"tool_name":"Bash","cwd":"/tmp","tool_input":{"command":"ls -la"}}' | bash "$G")
-  [[ $bad == *'"deny"'* ]] && [ -z "$good" ] && ok "bekçi: kötü örnek kırıldı, iyi örnek geçti" || no "bekçi testi: kötü=$bad iyi=$good"
-else
-  no "jq yok: bekçi jq olmadan hiçbir şeyi durdurmaz. Kur: brew install jq"
-fi
 
 # araçlar
-for t in aos-state decide map-build pipelines netcheck ghr aos-new-project; do [ -x "$A/bin/$t" ] && ok "araç: $t" || no "araç eksik: $t"; done
-grep -q "agentic-os-kit PATH" "$H/.zshrc" 2>/dev/null && ok "araçlar PATH'te (.zshrc)" || no ".zshrc'ye PATH satırı yazılmamış"
+for t in aos-state decide map-build pipelines netcheck ghr aos-new-project aos-uninstall; do [ -x "$A/bin/$t" ] && ok "araç: $t" || no "araç eksik: $t"; done
+rcs=""; for f in .zshrc .bashrc; do grep -q "agentic-os-kit PATH" "$H/$f" 2>/dev/null && rcs="$rcs $f"; done
+[ -n "$rcs" ] && ok "araçlar PATH'te ($(echo $rcs))" || no ".zshrc ya da .bashrc'ye PATH satırı yazılmamış"
 
 # skill'ler
 for s in aos-pipeline aos-handoff aos-go aos-file aos-weekly; do [ -f "$C/skills/$s/SKILL.md" ] && ok "skill: $s" || no "skill eksik: $s"; done

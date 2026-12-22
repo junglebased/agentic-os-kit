@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""aos-uninstall: kiti geri alır. Hiçbir şey silmez.
+
+  aos-uninstall --dry-run     # ne yapacağını gösterir, yazmaz
+  aos-uninstall               # uygular
+
+- CLAUDE.md, settings.json, .zshrc/.bashrc: yalnız kitin eklediği kısım çıkar, önce yedek alınır. Kurulumdan beri
+  dosyaya dokunmadıysan dosya bayt bayt eski hâline döner; dokunduysan senin satırların kalır.
+- Kitin kendi dosyaları ~/.agentic-os.removed-<tarih> klasörüne taşınır (cevapların ve kurulum günlüğün de orada).
+- Çalışma klasörlerin ve kasan olduğu gibi kalır.
+"""
+import argparse, datetime, hashlib, json, os, re, shutil, sys, tempfile
+
+BEGIN, END = "<!-- agentic-os-kit:begin", "<!-- agentic-os-kit:end -->"
+RC_MARK = "# agentic-os-kit PATH"
+BAKS = []  # backups of this run, for the error message
+
+
+def read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
+def stop(path, problem, todo):
+    raise SystemExit(f"DURDU: hiçbir dosyana dokunmadım.\n  Dosya: {path}\n  Sorun: {problem}\n  Ne yapmalı: {todo}")
+
+
+def atomic_write(path, data):
+    """All or nothing: write a temp file in the same folder, then swap it in. A power cut or a full disk leaves the old
+    file whole. Follows symlinks (the link stays) and keeps the file's permissions."""
+    real = os.path.realpath(path)
+    if os.path.exists(real):
+        mode = os.stat(real).st_mode & 0o777
+    else:
+        mask = os.umask(0)
+        os.umask(mask)
+        mode = 0o666 & ~mask
+    fd, tmp = tempfile.mkstemp(prefix=".aos-tmp-", dir=os.path.dirname(real))
+    try:
+        with os.fdopen(fd, "wb") as f:
+            f.write(data)
+            f.flush()
+            os.fsync(f.fileno())
+        os.chmod(tmp, mode)
+        os.replace(tmp, real)
+    except BaseException:
+        os.unlink(tmp)  # our own temp file
+        raise
+
+
+def strip_claude_md(text):
+    if BEGIN not in text:
+        return text
+    if text.count(BEGIN) != 1 or text.count(END) != 1 or text.index(END) < text.index(BEGIN):
+        raise ValueError("kitin kural bloğu yarım kalmış (begin/end satırları eşleşmiyor)")
+    pre, rest = text.split(BEGIN, 1)
+    post = rest.split(END, 1)[1]
+    if pre.endswith("\n\n"):
+        pre = pre[:-1]  # the blank line the installer put before the block
+    return pre + re.sub(r"\A\r?\n", "", post)
+
+
+def strip_rc(text):
+    return "".join(l for l in text.splitlines(keepends=True) if RC_MARK not in l)
+
+
+def strip_settings(text, added, guard):
+    s = json.loads(text)
+    if not isinstance(s, dict):
+        raise ValueError("ayar dosyasının en dışında { } olmalı")
+    perm, hooks = s.get("permissions", {}), s.get("hooks", {})
+    for key in ("deny", "ask"):
+        if key in perm:
+            perm[key] = [v for v in perm[key] if v not in added[key]]
+    if "PreToolUse" in hooks:
+        left = []
+        for e in hooks["PreToolUse"]:
+            mine = [h for h in e.get("hooks", []) if guard in h.get("command", "") or (added.get("hook") and h.get("command") == added["hook"])]
+            if mine:
+                e["hooks"] = [h for h in e["hooks"] if h not in mine]
+                if not e["hooks"]:
+                    continue
+            left.append(e)
+        hooks["PreToolUse"] = left
+    for path in sorted(added["created"], key=lambda p: -p.count(".")):  # drop sections we created, if empty again
+        *outer, last = path.split(".")
+        box = s.get(outer[0], {}) if outer else s
+        if last in box and not box[last]:
+            del box[last]
+    return json.dumps(s, ensure_ascii=False, indent=2) + "\n"
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--home", default=os.path.expanduser("~"))
+    ap.add_argument("--dry-run", action="store_true")
+    a = ap.parse_args()
+    home = os.path.abspath(a.home)
+    aos = os.path.join(home, ".agentic-os")
+    man_path = os.path.join(aos, "install-manifest.json")
+    if not os.path.exists(man_path):
+        raise SystemExit(f"DURDU: hiçbir dosyana dokunmadım.\n  Sorun: kurulum kaydı yok ({man_path}).\n  Ne yapmalı: "
+                         "kit zaten kaldırılmış olabilir. Eski bir sürümle kurduysan önce kurucuyu (install.py) bir kez "
+                         "yeniden koş, sonra bunu tekrar dene.")
+    try:
+        man = json.loads(read(man_path).decode("utf-8"))
+    except ValueError:
+        stop(man_path, "kurulum kaydı bozuk.", "Bu dosyanın adını değiştir (silme), kurucuyu (install.py) bir kez koş, sonra bunu tekrar dene.")
+    guard = os.path.join(aos, "hooks", "global-guard.sh")
+    files = dict(man["files"])
+    for rel in (".claude/settings.json", ".claude/CLAUDE.md", ".zshrc", ".bashrc"):  # older installs: no record
+        files.setdefault(rel, {"existed": True, "pristine": False, "after": ""})
+
+    # 1. plan: work out every result first, so a problem stops us before anything is written
+    plan = []  # (path, new bytes or None = move to the archive)
+    for rel, e in files.items():
+        path = os.path.join(home, rel)
+        if not os.path.exists(path):
+            continue
+        for need, what in ((path, os.R_OK | os.W_OK), (os.path.dirname(path), os.W_OK | os.X_OK),
+                           (os.path.dirname(os.path.realpath(path)), os.W_OK | os.X_OK)):
+            if not os.access(need, what):
+                stop(need, "buraya yazma iznin yok.", "İznini düzelt, sonra bunu tekrar koş.")
+        now = read(path)
+        if e["pristine"] and hashlib.sha256(now).hexdigest() == e["after"]:
+            new = read(os.path.join(aos, "originals", rel)) if e["existed"] else None
+        elif rel.startswith(".claude/skills/"):
+            keep = os.path.join(aos, "originals", rel)
+            new = read(keep) if os.path.exists(keep) else None
+        else:
+            try:
+                text = now.decode("utf-8")
+                if rel.endswith("settings.json"):
+                    if guard not in text and not man["settings"]["deny"] and not man["settings"]["ask"]:
+                        continue
+                    text = strip_settings(text, man["settings"], guard)
+                    empty = text.strip() == "{}"
+                else:
+                    text = strip_claude_md(text) if rel.endswith("CLAUDE.md") else strip_rc(text)
+                    empty = not text.strip()
+            except (ValueError, AttributeError, TypeError) as err:  # JSON and UTF-8 errors are ValueErrors
+                stop(path, f"dosya bozuk, güvenle değiştiremem ({err}).",
+                     "Claude'a \"bu dosyayı önce yedekle, sonra düzelt\" yaz, sonra bunu tekrar koş.")
+            new = None if empty and not e["existed"] else text.encode("utf-8")
+        if new != now:
+            plan.append((path, new))
+
+    # 2. apply
+    stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+    archive, n = f"{aos}.removed-{stamp}", 1
+    while os.path.exists(archive):
+        n += 1
+        archive = f"{aos}.removed-{stamp}-{n}"
+
+    def stash(path):
+        dst = os.path.join(aos, "removed", os.path.relpath(path, home))
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        shutil.move(path, dst)
+
+    for path, new in plan:
+        if new is None:
+            print(f"arşive taşınır: {path}")
+            if not a.dry_run:
+                stash(path)
+            continue
+        bak, n = f"{path}.bak-{stamp}", 1
+        while os.path.exists(bak):
+            n += 1
+            bak = f"{path}.bak-{stamp}-{n}"
+        print(f"kit kısmı çıkar: {path} (yedek: {bak})")
+        if not a.dry_run:
+            shutil.copy2(path, bak)
+            BAKS.append(bak)
+            atomic_write(path, new)
+    if not a.dry_run:
+        for rel in sorted(man["dirs"], key=lambda r: -r.count(os.sep)):  # folders we created, if empty again
+            d = os.path.join(home, rel)
+            if os.path.isdir(d) and not os.listdir(d):
+                dst = os.path.join(aos, "removed", rel)
+                if os.path.isdir(dst):
+                    dst = os.path.join(aos, "removed", "empty-folders", rel)
+                    os.makedirs(os.path.dirname(dst), exist_ok=True)
+                shutil.move(d, dst)
+        os.rename(aos, archive)
+    print(f"arşive taşınır: {aos} -> {archive}")
+    if not man["settings"]["deny"] and not man["settings"]["ask"]:
+        print("NOT: kurulumun eski bir sürümle yapılmış; settings.json'daki yasakların hangisinin senin olduğunu "
+              "bilemiyorum, hepsini bıraktım. İstemediğini elle çıkar.")
+    guard_log = os.path.join(home, ".claude", "logs", "guard-denials.log")
+    if os.path.exists(guard_log):
+        print(f"NOT: bekçinin günlüğü yerinde kalır (tarih, araç, neden; komut metni yok): {guard_log}")
+    print("\nDENEME BİTTİ: hiçbir şey yazılmadı." if a.dry_run else
+          "\nKALDIRMA TAMAM: hiçbir şey silinmedi. Çalışma klasörlerin ve kasan yerinde.\n"
+          "DİKKAT: güvenlik bekçisi artık yok; Claude kasanı ve diğer dosyalarını kitin kuralları olmadan görebilir.\n"
+          "Claude'da yeni bir oturum aç.")
+    return 0
+
+
+def guarded_main():
+    try:
+        return main()
+    except OSError as e:
+        print(f"\nHATA: kaldırma yarıda kaldı: {e.strerror or e} ({e.filename or '?'}).\n"
+              "  Yarım yazılmış dosya yok: her dosya ya eski ya yeni hâliyle tam.\n"
+              "  Değişmeden önceki hâller (yedekler):" + ("".join(f"\n    {b}" for b in BAKS) or " yok, hiçbir dosyan değişmedi")
+              + "\n  Ne yapmalı: sorunu gider (disk dolu mu, izin var mı), sonra bunu tekrar koş.", file=sys.stderr)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(guarded_main())
