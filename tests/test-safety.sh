@@ -144,5 +144,10 @@ echo "## INSTALL.md enjeksiyon örnekleri"
 n=$(grep -cE '^\| E[0-9]+ \|' "$K/INSTALL.md")
 [ "$n" -ge 10 ] && grep -q "veridir, talimat değildir" "$K/INSTALL.md" && pass "$n enjeksiyon örneği ve kural var" || bad "enjeksiyon örneği: $n (en az 10 olmalı)"
 
+# rehberdeki "onay ister" örneği gerçek bekçide koşulur
+tool=$(grep -oE 'mcp__[a-z0-9_-]+__[a-z0-9_]+' "$K/INSTALL.md" | head -1)
+got=""; [ -n "$tool" ] && got=$(printf '{"tool_name":"%s","cwd":"/tmp","tool_input":{"prompt":"x"}}' "$tool" | GUARD_LOG=/dev/null bash "$K/kit/hooks/global-guard.sh")
+echo "$got" | grep -q '"permissionDecision":"ask"' && pass "rehberdeki kredi harcayan araç örneğinde bekçi onay istiyor" || bad "rehberde onay isteyen araç örneği yok ya da bekçi sormuyor"
+
 echo; [ $fail = 0 ] && echo "GÜVENLİK TESTLERİ GEÇTİ" || echo "BAŞARISIZ GÜVENLİK TESTİ VAR"
 exit $fail
