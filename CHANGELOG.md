@@ -1,6 +1,7 @@
 # Changelog
 
 ## Yayınlanmamış
+- Kurulum rehberine kredi harcayan aracın onay istediğini gösteren örnek; testi rehberdeki araç adını gerçek bekçiye sorar.
 - Kurucu, bozuk ya da beklenmeyen yapıdaki `settings.json`'da ilk dosyayı yazmadan durur ve sorunu düz dille söyler (önceden durana kadar başka dosyaları yazmış oluyordu).
 - Yeni komut `aos-uninstall`: kitin eklediklerini yedekleyerek çıkarır, kullanıcının satırlarını korur, hiçbir şey silmez; `--dry-run` var. Bunun için kurucu artık `~/.agentic-os/install-manifest.json` kaydı tutar.
 - Kurucuya `--shell auto|zsh|bash`: PATH satırı `.zshrc` ya da `.bashrc`'ye yazılır.
